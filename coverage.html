@@ -1,0 +1,208 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>wglog: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/point-c/wglog/async.go (100.0%)</option>
+				
+				<option value="file1">github.com/point-c/wglog/multi.go (100.0%)</option>
+				
+				<option value="file2">github.com/point-c/wglog/noop.go (100.0%)</option>
+				
+				<option value="file3">github.com/point-c/wglog/slog.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package wglog
+
+import "golang.zx2c4.com/wireguard/device"
+
+// Async will call the underlying logger methods in a goroutine.
+// If a field in logger is nil, it will not spawn a goroutine.
+func Async(logger *device.Logger) *device.Logger <span class="cov8" title="1">{
+        return &amp;device.Logger{
+                Verbosef: async(logger.Verbosef),
+                Errorf:   async(logger.Errorf),
+        }
+}</span>
+
+func async(fn FmtFn) (r func(string, ...any)) <span class="cov8" title="1">{
+        if fn == nil </span><span class="cov8" title="1">{
+                return noopFn
+        }</span>
+        <span class="cov8" title="1">return func(s string, a ...any) </span><span class="cov8" title="1">{ go fn(s, a...) }</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package wglog
+
+import "golang.zx2c4.com/wireguard/device"
+
+// FmtFn is a function capable of outputting a printf style string.
+type FmtFn func(string, ...any)
+
+// Multi will emit a logged message on all given loggers.
+func Multi(loggers ...*device.Logger) *device.Logger <span class="cov8" title="1">{
+        verbosef, errorf := collectFns(loggers)
+        return &amp;device.Logger{Verbosef: multi(verbosef), Errorf: multi(errorf)}
+}</span>
+
+func collectFns(loggers []*device.Logger) (verbosef, errorf []FmtFn) <span class="cov8" title="1">{
+        for _, l := range loggers </span><span class="cov8" title="1">{
+                verbosef = append(verbosef, elseDefault(l.Verbosef, noopFn))
+                errorf = append(errorf, elseDefault(l.Errorf, noopFn))
+        }</span>
+        <span class="cov8" title="1">return</span>
+}
+
+func multi(fns []FmtFn) func(string, ...any) <span class="cov8" title="1">{
+        return func(s string, a ...any) </span><span class="cov8" title="1">{
+                for _, fn := range fns </span><span class="cov8" title="1">{
+                        fn(s, a...)
+                }</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package wglog
+
+import (
+        "golang.zx2c4.com/wireguard/device"
+)
+
+var noopFn FmtFn = func(string, ...any) {<span class="cov8" title="1">}</span>
+
+// Noop is a logger that does not output anything.
+// The logger and both of its funcs are not nil.
+func Noop() *device.Logger <span class="cov8" title="1">{
+        return &amp;device.Logger{
+                Verbosef: noopFn,
+                Errorf:   noopFn,
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package wglog
+
+import (
+        "fmt"
+        "golang.zx2c4.com/wireguard/device"
+        "log/slog"
+        "reflect"
+        "slices"
+)
+
+// Slog creates a [device.Logger] instance that is backed by a specified [slog.Logger].
+// No args are passed to the slog logger, instead the message is created from the format string and args passed to the [device.Logger].Verbosef and [device.Logger].Errorf funcs.
+// Verbose messages are logged at the Debug level, while errors are logged at the Error level.
+func Slog(logger *slog.Logger) *device.Logger <span class="cov8" title="1">{
+        logger = elseDefault(logger, slog.Default())
+        return &amp;device.Logger{
+                Verbosef: func(format string, args ...any) </span><span class="cov8" title="1">{ logger.Debug(fmt.Sprintf(format, args...)) }</span>,
+                Errorf:   func(format string, args ...any) <span class="cov8" title="1">{ logger.Error(fmt.Sprintf(format, args...)) }</span>,
+        }
+}
+
+// validNil is a set of [reflect.Kind] that will not panic on [reflect.Value.IsNil] if [reflect.Value] is valid.
+var validNil = []reflect.Kind{reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice}
+
+func elseDefault[T any](v, def T) T <span class="cov8" title="1">{
+        if vv := reflect.ValueOf(v); slices.Contains(validNil, vv.Kind()) &amp;&amp; (vv.IsZero() || vv.IsNil()) </span><span class="cov8" title="1">{
+                return def
+        }</span>
+        <span class="cov8" title="1">return v</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
